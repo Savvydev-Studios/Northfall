@@ -166,21 +166,21 @@ class Creator:
             sc.blit(self._preview, rect)
 
         cls = CLASSES[CLASS_ORDER[self.class_idx]]
-        ui.draw_text(sc, cls.name, (prev_x + 20, 330), size=26, color=S.UI_ACCENT)
-        # wrap class description
+        ui.draw_text(sc, cls.name, (prev_x + 20, 316), size=24, color=S.UI_ACCENT)
+        # wrap class description (kept inside the panel)
         words = cls.description.split(" ")
-        line, ly = "", 362
-        font = ui.get_font(20)
-        maxw = S.SCREEN_W - prev_x - 70
+        line, ly = "", 346
+        font = ui.get_font(18)
+        maxw = S.SCREEN_W - prev_x - 64
         for w in words:
             if font.size((line + " " + w).strip())[0] <= maxw:
                 line = (line + " " + w).strip()
             else:
-                ui.draw_text(sc, line, (prev_x + 20, ly), size=20)
-                ly += 24
+                ui.draw_text(sc, line, (prev_x + 20, ly), size=18)
+                ly += 20
                 line = w
         if line:
-            ui.draw_text(sc, line, (prev_x + 20, ly), size=20)
+            ui.draw_text(sc, line, (prev_x + 20, ly), size=18)
 
         ui.draw_text(sc, "Up/Down: field   Left/Right: change   Type: name   "
                          "Enter: begin", (40, S.SCREEN_H - 34), size=20,

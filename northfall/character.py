@@ -153,6 +153,79 @@ class Character:
         self.cur_hp = self.max_hp
         self.cur_mp = self.max_mp
 
+    # ---- serialization (for save/load) --------------------------------
+    def to_dict(self):
+        return {
+            "name": self.name,
+            "gender": self.gender,
+            "class_id": self.class_id,
+            "skin_idx": self.skin_idx,
+            "hair_style": self.hair_style,
+            "hair_color_idx": self.hair_color_idx,
+            "eye_color_idx": self.eye_color_idx,
+            "level": self.level,
+            "xp": self.xp,
+            "gold": self.gold,
+            "equipment": dict(self.equipment),
+            "inventory": dict(self.inventory),
+            "cur_hp": self.cur_hp,
+            "cur_mp": self.cur_mp,
+        }
+
+    @classmethod
+    def from_dict(cls, d):
+        """Rebuild a Character from a (possibly untrusted) save dict.
+
+        Every field is validated/clamped so a hand-edited or corrupt save can
+        never crash the game or smuggle in bogus item/class ids.
+        """
+        if not isinstance(d, dict):
+            raise ValueError("save data is not an object")
+
+        def _int(v, lo, hi, default):
+            try:
+                return max(lo, min(hi, int(v)))
+            except (TypeError, ValueError):
+                return default
+
+        gender = d.get("gender") if d.get("gender") in S.GENDERS else "male"
+        class_id = d.get("class_id") if d.get("class_id") in CLASSES else "knight"
+        hair_style = d.get("hair_style") if d.get("hair_style") in S.HAIRSTYLES else "short"
+
+        c = cls(
+            name=d.get("name", "Ari"),
+            gender=gender,
+            class_id=class_id,
+            skin_idx=_int(d.get("skin_idx"), 0, len(S.SKIN_TONES) - 1, 0),
+            hair_style=hair_style,
+            hair_color_idx=_int(d.get("hair_color_idx"), 0, len(S.HAIR_COLORS) - 1, 0),
+            eye_color_idx=_int(d.get("eye_color_idx"), 0, len(S.EYE_COLORS) - 1, 0),
+        )
+        c.level = _int(d.get("level"), 1, 99, 1)
+        c.xp = _int(d.get("xp"), 0, 10 ** 9, 0)
+        c.gold = _int(d.get("gold"), 0, 10 ** 9, 50)
+
+        # equipment: only accept ids that exist and fit the slot
+        equip = d.get("equipment", {})
+        if isinstance(equip, dict):
+            for slot in c.equipment:
+                iid = equip.get(slot)
+                if iid in ITEMS and ITEMS[iid].slot == slot:
+                    c.equipment[slot] = iid
+
+        # inventory: only known items, positive counts
+        inv = d.get("inventory", {})
+        if isinstance(inv, dict):
+            for iid, n in inv.items():
+                if iid in ITEMS:
+                    n = _int(n, 0, 999, 0)
+                    if n > 0:
+                        c.inventory[iid] = n
+
+        c.cur_hp = _int(d.get("cur_hp"), 0, c.max_hp, c.max_hp)
+        c.cur_mp = _int(d.get("cur_mp"), 0, c.max_mp, c.max_mp)
+        return c
+
     # ---- factory -------------------------------------------------------
     @classmethod
     def new_player(cls, name, gender, class_id, skin_idx, hair_style,

@@ -167,6 +167,36 @@ def main():
     game.menu_mode = None
     ok()
 
+    # ---- 6b. save / load ----------------------------------------------
+    section("save/load: round-trip + tamper resistance")
+    from northfall import save
+    # move somewhere distinctive and save
+    game.current_map = world["frostwood"]
+    game.px, game.py, game.facing = 6, 7, "left"
+    game.player.gold = 777
+    assert save.save_game(game), "save_game failed"
+    assert save.has_save()
+    raw = save.load_raw()
+    assert raw and raw["player"]["gold"] == 777
+    # apply into a fresh game
+    g2 = Game(pygame.display.get_surface(), clock)
+    g2.maps = world
+    g2.flags = dict(__import__("northfall.story", fromlist=["x"]).DEFAULT_FLAGS)
+    assert save.apply_to_game(g2, raw, world)
+    assert g2.player.gold == 777
+    assert g2.current_map.id == "frostwood"
+    assert (g2.px, g2.py, g2.facing) == (6, 7, "left")
+    assert g2.flags["frostwarden_defeated"]  # flag persisted
+    # tampered / malformed save must not crash
+    Character.from_dict({"class_id": "wizard?!", "gender": "??",
+                         "level": "abc", "equipment": {"body": "nonexistent"},
+                         "inventory": {"hack": 999, "potion": -5}})
+    bad = save.apply_to_game(g2, {"player": "not-a-dict"}, world)
+    assert bad is False
+    save.delete_save()
+    assert not save.has_save()
+    ok()
+
     # ---- 7. ending -----------------------------------------------------
     section("flow: defeat Hollow King -> ending")
     game.player.gain_xp(5000)

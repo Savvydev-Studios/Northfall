@@ -638,3 +638,29 @@ def gradient_background(w, h, top_color, bottom_color):
         col = tuple(int(top_color[i] + (bottom_color[i] - top_color[i]) * ratio) for i in range(3))
         pygame.draw.line(surf, col, (0, y), (w, y))
     return surf
+
+
+def battle_background(w, h, sky_top, sky_bottom, ground, snowy=False):
+    """An Emerald-style battle field: sky gradient over a textured ground band
+    with a soft horizon line. `ground` tints the field (grassy or snowy)."""
+    horizon = int(h * 0.60)
+    surf = gradient_background(w, h, sky_top, sky_bottom)
+    # ground band
+    g_dark = _shade(ground, -28)
+    g_light = _shade(ground, 26)
+    for y in range(horizon, h):
+        ratio = (y - horizon) / max(1, h - horizon)
+        col = tuple(int(ground[i] + (g_dark[i] - ground[i]) * ratio * 0.6) for i in range(3))
+        pygame.draw.line(surf, col, (0, y), (w, y))
+    # horizon highlight
+    pygame.draw.line(surf, g_light, (0, horizon), (w, horizon), 2)
+    pygame.draw.line(surf, _shade(ground, 40), (0, horizon - 1), (w, horizon - 1), 1)
+    # speckle / footprints texture
+    import random as _r
+    rng = _r.Random(1234)
+    spec = (235, 245, 255) if snowy else g_light
+    for _ in range(140):
+        x = rng.randint(0, w - 1)
+        y = rng.randint(horizon + 2, h - 1)
+        surf.set_at((x, y), spec if rng.random() < 0.5 else g_dark)
+    return surf

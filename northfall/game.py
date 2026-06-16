@@ -18,6 +18,7 @@ import pygame
 from . import settings as S
 from . import ui
 from . import story
+from . import save
 from .assets import (tile, build_overworld_sprites, build_npc_sprite,
                      build_paper_doll, gradient_background)
 from .world import build_world
@@ -63,9 +64,22 @@ class Game:
         self.menu = None
         self._equip_slot = None
 
+        # title menu (New Game / Continue / Quit)
+        self.title_menu = None
+        self._enter_title()
+
     # ================================================================
     # title
     # ================================================================
+    def _enter_title(self):
+        self.mode = "title"
+        opts = ["New Game"]
+        if save.has_save():
+            opts.append("Continue")
+        opts.append("Quit")
+        self.title_menu = ui.Menu(opts, S.SCREEN_W // 2 - 120, 300,
+                                  width=240, size=30, line_h=44)
+
     def _draw_title(self):
         sc = self.screen
         sc.blit(self.title_bg, (0, 0))
@@ -79,12 +93,20 @@ class Game:
                      color=S.UI_ACCENT, center=True)
         ui.draw_text(sc, "a tale of the Long Winter", (S.SCREEN_W // 2, 215),
                      size=26, color=(220, 230, 245), center=True)
-        if (pygame.time.get_ticks() // 500) % 2 == 0:
-            ui.draw_text(sc, "Press  Z  or  ENTER  to begin",
-                         (S.SCREEN_W // 2, 360), size=30, color=S.WHITE, center=True)
+        self.title_menu.draw(sc)
         ui.draw_text(sc, "Move: Arrows/WASD   Confirm: Z/Enter   "
                          "Cancel/Menu: X/Esc", (S.SCREEN_W // 2, S.SCREEN_H - 36),
                      size=20, color=(190, 200, 220), center=True)
+
+    def _title_confirm(self):
+        choice = self.title_menu.options[self.title_menu.index]
+        if choice == "New Game":
+            self.creator = Creator(self.screen, self._begin_game)
+            self.mode = "create"
+        elif choice == "Continue":
+            self._continue_game()
+        elif choice == "Quit":
+            self.running = False
 
     # ================================================================
     # start a new game once the character exists
@@ -96,17 +118,46 @@ class Game:
         self.current_map = self.maps["northfall"]
         self.px, self.py = 10, 11          # start near the south of the village
         self.facing = "up"
+        self._enter_overworld(intro=story.intro_text(self.player))
+
+    def _continue_game(self):
+        data = save.load_raw()
+        if not data:
+            self.msg.show("No valid save was found.")
+            return
+        self.maps = build_world()
+        self.flags = dict(story.DEFAULT_FLAGS)
+        if not save.apply_to_game(self, data, self.maps):
+            self.msg.show("That save file could not be read.")
+            return
+        # apply_to_game set player / flags / current_map / px,py,facing
+        self._sync_defeated_bosses()
+        self._enter_overworld(intro=None)
+
+    def _enter_overworld(self, intro=None):
         self.moving = False
         self.move_progress = 0.0
         self.move_from = (self.px, self.py)
         self.move_to = (self.px, self.py)
         self.cam_x = 0
         self.cam_y = 0
+        self.menu_mode = None
+        self.menu = None
+        self.cmd_queue = []
+        self._npc_cache = {}
         self._rebuild_player_sprite()
         self._center_camera(snap=True)
         self.mode = "overworld"
         self.banner_timer = 2.5
-        self.msg.show(story.intro_text(self.player))
+        if intro:
+            self.msg.show(intro)
+
+    def _sync_defeated_bosses(self):
+        """After loading, remove bosses the player has already beaten."""
+        if self.flags.get("frostwarden_defeated"):
+            self._hide_npc("frostwarden")
+        if self.flags.get("hollow_king_defeated"):
+            self._hide_npc("hollow_king")
 
     def _rebuild_player_sprite(self):
         raw = build_overworld_sprites(self.player)
@@ -184,10 +235,12 @@ class Game:
         self._next_command()
 
     def _hide_npc(self, npc_id):
-        for npc in self.current_map.npcs:
-            if npc.id == npc_id:
-                npc.visible = False
-                npc.solid = False
+        maps = self.maps.values() if self.maps else [self.current_map]
+        for m in maps:
+            for npc in m.npcs:
+                if npc.id == npc_id:
+                    npc.visible = False
+                    npc.solid = False
 
     # ================================================================
     # battle
@@ -325,7 +378,7 @@ class Game:
     # ================================================================
     def _open_menu(self):
         self.menu_mode = "root"
-        self.menu = ui.Menu(["Status", "Items", "Equip", "Close"],
+        self.menu = ui.Menu(["Status", "Items", "Equip", "Save", "Close"],
                             S.SCREEN_W - 240, 30, width=210)
 
     def _menu_event(self, e):
@@ -366,6 +419,11 @@ class Game:
                 self._enter_items()
             elif choice == "Equip":
                 self._enter_equip()
+            elif choice == "Save":
+                ok = save.save_game(self)
+                self.menu_mode = None
+                self.menu = None
+                self.msg.show("Game saved." if ok else "Could not save the game.")
             elif choice == "Close":
                 self.menu_mode = None
                 self.menu = None
@@ -537,18 +595,16 @@ class Game:
     def _draw_status(self):
         sc = self.screen
         p = self.player
-        overlay = pygame.Surface((S.SCREEN_W, S.SCREEN_H), pygame.SRCALPHA)
-        overlay.fill((10, 14, 28, 220))
-        sc.blit(overlay, (0, 0))
+        sc.fill((14, 18, 32))   # opaque full-screen status page
         ui.draw_text(sc, f"{p.name}", (60, 50), size=40, color=S.UI_ACCENT)
         ui.draw_text(sc, f"{p.gender.capitalize()} {p.cls.name}   Level {p.level}",
                      (60, 100), size=26)
-        # paper doll
-        doll = build_paper_doll(p, factor=6)
+        # paper doll (upper right, with equipment listed beneath it)
+        doll = build_paper_doll(p, factor=5)
         rect = doll.get_rect()
-        rect.topright = (S.SCREEN_W - 80, 60)
+        rect.midtop = (548, 40)
         pygame.draw.ellipse(sc, (30, 40, 70),
-                            (rect.centerx - 70, rect.bottom - 16, 140, 30))
+                            (rect.centerx - 60, rect.bottom - 14, 120, 26))
         sc.blit(doll, rect)
         stats = [
             ("HP", f"{p.cur_hp}/{p.max_hp}"),
@@ -561,13 +617,13 @@ class Game:
             y = 150 + i * 34
             ui.draw_text(sc, k, (70, y), size=24)
             ui.draw_text(sc, str(v), (240, y), size=24, color=S.UI_ACCENT)
-        # equipment
-        ex = 420
-        ui.draw_text(sc, "Equipment", (ex, 150), size=26, color=S.UI_ACCENT)
+        # equipment (below the doll)
+        ex = 440
+        ui.draw_text(sc, "Equipment", (ex, 250), size=26, color=S.UI_ACCENT)
         for i, slot in enumerate(["weapon", "head", "body", "legs", "accessory"]):
             it = p.equipped(slot)
-            ui.draw_text(sc, f"{slot.capitalize()}:", (ex, 190 + i * 32), size=22)
-            ui.draw_text(sc, it.name if it else "—", (ex + 130, 190 + i * 32),
+            ui.draw_text(sc, f"{slot.capitalize()}:", (ex, 286 + i * 30), size=22)
+            ui.draw_text(sc, it.name if it else "—", (ex + 130, 286 + i * 30),
                          size=22, color=(210, 220, 235))
         ui.draw_text(sc, "Press X to close", (60, S.SCREEN_H - 40), size=20,
                      color=(200, 210, 230))
@@ -584,9 +640,18 @@ class Game:
             pass
 
         if self.mode == "title":
-            if e.type == pygame.KEYDOWN and e.key in (pygame.K_RETURN, pygame.K_z, pygame.K_SPACE):
-                self.creator = Creator(self.screen, self._begin_game)
-                self.mode = "create"
+            if self.msg.active:
+                if e.type == pygame.KEYDOWN and e.key in (pygame.K_RETURN, pygame.K_z, pygame.K_SPACE):
+                    self.msg.advance()
+                return
+            if e.type != pygame.KEYDOWN:
+                return
+            if e.key in (pygame.K_UP, pygame.K_w):
+                self.title_menu.move(0, -1)
+            elif e.key in (pygame.K_DOWN, pygame.K_s):
+                self.title_menu.move(0, 1)
+            elif e.key in (pygame.K_RETURN, pygame.K_z, pygame.K_SPACE):
+                self._title_confirm()
         elif self.mode == "create":
             self.creator.handle_event(e)
         elif self.mode == "battle":
@@ -594,7 +659,7 @@ class Game:
         elif self.mode == "ending":
             if e.type == pygame.KEYDOWN and e.key in (pygame.K_RETURN, pygame.K_z, pygame.K_SPACE):
                 if not self.msg.active:
-                    self.mode = "title"
+                    self._enter_title()
                 else:
                     self.msg.advance()
         elif self.mode == "overworld":
@@ -631,6 +696,7 @@ class Game:
     def draw(self):
         if self.mode == "title":
             self._draw_title()
+            self.msg.draw(self.screen)
         elif self.mode == "create":
             self.creator.draw()
         elif self.mode == "overworld":

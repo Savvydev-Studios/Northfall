@@ -32,6 +32,13 @@ your customization choices are reflected on screen instantly.
   encounters with a scrolling camera.
 - **An intriguing storyline** — three areas (Northfall, the Frostwood, the Glacier
   Deep), two bosses, a twist about the Mark in your hand, and a real ending.
+- **Save & continue** — a validated JSON save (never `pickle`) written from the
+  pause menu; pick **Continue** on the title screen to resume right where you
+  stood, bosses-beaten and all.
+
+| Title | Status |
+|-------|--------|
+| ![title](docs/title.png) | ![status](docs/status.png) |
 
 ## Install & run
 
@@ -51,9 +58,11 @@ Python 3.10+ recommended.
 | Confirm / Talk    | **Z** / Enter / Space         |
 | Cancel / **Menu** | **X** / Esc                   |
 | In creator        | Up/Down pick field, Left/Right change, type to name |
+| On title screen    | Up/Down choose **New Game** / **Continue** / **Quit** |
 
-The pause menu (X in the overworld) holds **Status**, **Items** and **Equip** —
-equipping a new piece of gear updates both your stats and your on-screen sprite.
+The pause menu (X in the overworld) holds **Status**, **Items**, **Equip** and
+**Save** — equipping a new piece of gear updates both your stats and your
+on-screen sprite, and **Save** writes your progress so **Continue** can resume it.
 
 ## Project layout
 
@@ -72,6 +81,7 @@ Everything is split into small, single-responsibility modules for easy debugging
 | `northfall/battle.py`   | turn-based battle scene |
 | `northfall/world.py`    | tile maps, NPCs, warps, encounters |
 | `northfall/story.py`    | narrative: dialogue, flags, boss scripting |
+| `northfall/save.py`     | validated JSON save / load (untrusted-input safe) |
 | `northfall/creator.py`  | character creation screen |
 | `northfall/ui.py`       | panels, message box, menus |
 | `northfall/game.py`     | top-level state machine + overworld |

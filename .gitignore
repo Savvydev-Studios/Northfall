@@ -10,6 +10,9 @@ venv/
 env/
 .env
 
+# Save files (player-local)
+saves/
+
 # Test artifacts
 tests/shots/
 

@@ -13,6 +13,7 @@ Package layout
     battle.py     the turn-based battle scene
     world.py      tile maps, NPCs, warps, encounter zones
     story.py      the narrative: dialogue, flags and boss scripting
+    save.py       validated JSON save / load (treats saves as untrusted input)
     creator.py    the character creation screen
     ui.py         shared UI: panels, message box, menus
     game.py       the top-level state machine and overworld

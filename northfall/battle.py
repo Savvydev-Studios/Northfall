@@ -15,7 +15,7 @@ import pygame
 
 from . import settings as S
 from . import ui
-from .assets import build_paper_doll, gradient_background
+from .assets import build_paper_doll, battle_background
 from .entities import build_enemy_sprite
 from .skills import SKILLS
 from .equipment import ITEMS
@@ -56,7 +56,10 @@ class Battle:
         self.enemy_sprite = pygame.transform.scale(
             self.enemy_sprite,
             (self.enemy_sprite.get_width() * 4, self.enemy_sprite.get_height() * 4))
-        self.bg = gradient_background(S.SCREEN_W, S.SCREEN_H, (60, 80, 130), (180, 200, 230))
+        snowy = enemy.etype.element == "frost"
+        ground = (210, 224, 238) if snowy else (120, 184, 104)
+        self.bg = battle_background(S.SCREEN_W, S.SCREEN_H,
+                                    (96, 132, 196), (188, 212, 236), ground, snowy=snowy)
 
         # temporary battle buffs: stat -> [amount, turns]
         self.player_buffs = {}

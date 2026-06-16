@@ -38,6 +38,8 @@ pygame.image.save(grid, os.path.join(OUT, "01_paperdoll_grid.png"))
 # 2. creator, overworld, battle frames via the real Game
 clock = pygame.time.Clock()
 game = Game(screen, clock)
+game.update(0.016); game.draw()
+pygame.image.save(screen, os.path.join(OUT, "00_title.png"))
 game.handle_event(pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, unicode=""))
 game.creator.class_idx = 0
 game.creator._dirty = True
